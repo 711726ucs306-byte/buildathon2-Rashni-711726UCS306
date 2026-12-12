@@ -1,59 +1,99 @@
-"""
-My Buildathon 2 project (Streamlit)
-TODO: change this line to your project name
-
-Run (terminal inside the project-streamlit folder):
-    streamlit run app.py
-
-This boilerplate already works: you type something, click Add, and it shows a list.
-Keep the 7-part structure, and replace the example parts with YOUR idea.
-"""
 import streamlit as st
+from datetime import date
 
-# ---------- 1. Page setup ----------
-# TODO: your app's name and an emoji
-st.set_page_config(page_title="My Project", page_icon="🚀")
+st.set_page_config(page_title="Daily Task Planner", page_icon="📅", layout="wide")
 
+if "tasks" not in st.session_state:
+    st.session_state.tasks = []
 
-# ---------- 2. Memory (session_state) ----------
-# Everything your app must REMEMBER between clicks goes here.
-# (Remember: every click reruns this whole file from the top.)
-# TODO: add what your app needs, e.g. st.session_state.score = 0
-if "entries" not in st.session_state:
-    st.session_state.entries = []
-
-
-# ---------- 3. Sidebar (optional) ----------
 with st.sidebar:
-    st.header("About")
-    st.write("TODO: one line about your app, and your name")
+    st.title("📅 Daily Planner")
+    st.write("Organize your day easily!")
+    st.info("Plan your tasks and complete them on time.")
 
+st.title("🌟 Daily Task Planner")
+st.caption("Manage your daily activities in one place.")
+st.subheader("➕ Add a New Task")
 
-# ---------- 4. Title ----------
-st.title("🚀 My Project")
-st.caption("TODO: say in one sentence what your app does")
+col1, col2 = st.columns(2)
+with col1:
+    task_name = st.text_input("Enter your task")
+with col2:
+    priority = st.selectbox("Select Priority", ["High", "Medium", "Low"])
 
+task_date = st.date_input("Choose Date", date.today())
 
-# ---------- 5. Inputs ----------
-# TODO: replace with your inputs (text_input, number_input, selectbox, slider...)
-text = st.text_input("Type something")
-
-
-# ---------- 6. Action + logic ----------
-# TODO: replace with what should happen when the user clicks
-if st.button("Add"):
-    if text:
-        st.session_state.entries.append(text)
-        st.success(f"Added: {text}")
+if st.button("Add Task", type="primary"):
+    if task_name.strip():
+        st.session_state.tasks.append({
+            "name": task_name.strip(),
+            "priority": priority,
+            "date": str(task_date),
+            "completed": False
+        })
+        st.success("Task added successfully!")
+        st.rerun()
     else:
-        st.warning("Please type something first.")
+        st.warning("Please enter a task name.")
 
+st.divider()
+st.subheader("📋 My Tasks")
+search = st.text_input("🔍 Search tasks...", placeholder="Type to search...")
 
-# ---------- 7. Output ----------
-# TODO: show your results: st.write, st.metric, st.table, st.bar_chart...
-st.subheader("Your items")
-if st.session_state.entries:
-    for number, item in enumerate(st.session_state.entries, start=1):
-        st.write(f"{number}. {item}")
+def get_priority_label(p):
+    if p == "High":
+        return "🔴 High"
+    elif p == "Medium":
+        return "🟡 Medium"
+    else:
+        return "🟢 Low"
+
+if len(st.session_state.tasks) > 0:
+    filtered = []
+    for idx, t in enumerate(st.session_state.tasks):
+        if search.lower() in t["name"].lower():
+            filtered.append((idx, t))
+
+    if len(filtered) == 0:
+        st.info("No tasks found for your search.")
+    else:
+        for i, task in filtered:
+            c1, c2, c3, c4 = st.columns([3, 2, 1, 1])
+            with c1:
+                checked = st.checkbox(task["name"], value=task["completed"], key=f"task_{i}")
+                if checked != task["completed"]:
+                    st.session_state.tasks[i]["completed"] = checked
+                    st.rerun()
+            with c2:
+                st.write(get_priority_label(task['priority']))
+                st.caption(f"Date: {task['date']}")
+            with c3:
+                if st.button("✏️ Edit", key=f"edit_{i}"):
+                    st.session_state.edit_index = i
+                    st.rerun()
+            with c4:
+                if st.button("Delete", key=f"delete_{i}"):
+                    st.session_state.tasks.pop(i)
+                    st.rerun()
+
+            if "edit_index" in st.session_state and st.session_state.edit_index == i:
+                new_name = st.text_input("Edit task name", value=task["name"], key=f"edit_name_{i}")
+                new_priority = st.selectbox("Edit Priority", ["High", "Medium", "Low"], index=["High", "Medium", "Low"].index(task["priority"]), key=f"edit_pri_{i}")
+                if st.button("Save", key=f"save_{i}"):
+                    st.session_state.tasks[i]["name"] = new_name
+                    st.session_state.tasks[i]["priority"] = new_priority
+                    del st.session_state.edit_index
+                    st.rerun()
+            st.divider()
+
+    total = len(st.session_state.tasks)
+    completed = sum(task["completed"] for task in st.session_state.tasks)
+    pending = total - completed
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Total Tasks", total)
+    col2.metric("Completed", completed)
+    col3.metric("Pending", pending)
+    st.progress(completed / total)
+    st.write(f"Progress: {completed}/{total} tasks completed")
 else:
-    st.info("Nothing yet. Add something above!")
+    st.info("No tasks yet. Add your first task above!")
